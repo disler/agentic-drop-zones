@@ -1,6 +1,8 @@
 ---
 name: Create Image
-allowed-tools: Bash, mcp__replicate__create_models_predictions, mcp__replicate__get_predictions
+tools:
+  bash: true
+  replicate*: true
 description: Generate image(s) via Replicate
 ---
 
@@ -15,7 +17,7 @@ DROPPED_FILE_PATH_ARCHIVE: agentic_drop_zone/generate_images_zone/drop_zone_file
 IMAGE_OUTPUT_DIR: agentic_drop_zone/generate_images_zone/image_output/<date_time>/
     - This is the directory where all images will be saved
     - The date_time is the current date and time in the format YYYY-MM-DD_HH-MM-SS
-MODEL: google/nano-banana
+MODEL: black-forest-labs/flux-schnell
 ASPECT_RATIO: 16:9
 
 ## Workflow

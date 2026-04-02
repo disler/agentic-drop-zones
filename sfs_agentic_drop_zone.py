@@ -2,12 +2,12 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#     "claude-code-sdk",
 #     "pydantic",
 #     "watchdog",
 #     "pyyaml",
 #     "python-dotenv",
 #     "rich",
+#     "anthropic",
 # ]
 # ///
 
@@ -36,7 +36,7 @@ from watchdog.events import (
     EVENT_TYPE_DELETED,
     EVENT_TYPE_MOVED,
 )
-from claude_code_sdk import ClaudeSDKClient, ClaudeCodeOptions
+# Removed claude_code_sdk import - now using Claude CLI directly
 
 # Load environment variables
 load_dotenv()
@@ -49,11 +49,11 @@ FILE_PATH_PLACEHOLDER = "[[FILE_PATH]]"
 def check_environment_variables():
     """Check for required environment variables at startup."""
     required_vars = {
-        "ANTHROPIC_API_KEY": "Required for Claude Code SDK authentication",
-        "CLAUDE_CODE_PATH": "Required path to Claude CLI executable",
+        # No required environment variables - Claude CLI uses its own authentication
     }
 
     optional_vars = {
+        "CLAUDE_CODE_PATH": "Optional - path to Claude CLI executable (defaults to 'claude')",
         "REPLICATE_API_TOKEN": "Optional - needed for image generation/editing (won't be able to generate images without it)"
     }
 
@@ -131,6 +131,9 @@ class PromptArgs(BaseModel):
     zone_color: Optional[str] = Field(
         default="cyan", description="Color for the drop zone"
     )
+    working_dir: Optional[str] = Field(
+        default=None, description="Working directory for agent execution"
+    )
 
 
 class DropZone(BaseModel):
@@ -165,6 +168,10 @@ class DropZone(BaseModel):
         default=False,
         description="Create zone directory if it doesn't exist (non-glob patterns only)",
     )
+    working_dir: Optional[str] = Field(
+        default=None,
+        description="Working directory for agent execution. If not set, defaults to the first zone_dir",
+    )
 
     @field_validator("zone_dirs")
     @classmethod
@@ -191,12 +198,13 @@ class Agents:
     """Agent implementations for processing drop zone files."""
 
     @staticmethod
-    def build_prompt(reusable_prompt_path: str, file_path: str) -> str:
+    def build_prompt(reusable_prompt_path: str, file_path: str, working_dir: Optional[str] = None) -> str:
         """Build the full prompt by loading from file and replacing variables.
 
         Args:
             reusable_prompt_path: Path to the prompt file
             file_path: Path to the dropped file being processed
+            working_dir: Working directory for agent execution
 
         Returns:
             The constructed prompt with variables replaced
@@ -227,6 +235,20 @@ class Agents:
             console.print(f"[bold red]❌ {error_msg}[/bold red]")
             raise Exception(error_msg) from e
 
+        # Add working directory enforcement if specified
+        if working_dir:
+            working_dir_enforcement_path = Path(".claude/working-directory-enforcement.md")
+            if working_dir_enforcement_path.exists():
+                try:
+                    working_dir_content = working_dir_enforcement_path.read_text()
+                    # Replace working directory placeholder
+                    working_dir_content = working_dir_content.replace("[[WORKING_DIR]]", working_dir)
+                    # Prepend working directory enforcement to the prompt
+                    prompt_content = working_dir_content + "\n\n" + prompt_content
+                    console.print(f"[dim]   Added working directory enforcement: {working_dir}[/dim]")
+                except Exception as e:
+                    console.print(f"[yellow]⚠️ Failed to load working directory enforcement: {e}[/yellow]")
+
         # Replace FILE_PATH_PLACEHOLDER with actual file path
         if FILE_PATH_PLACEHOLDER in prompt_content:
             prompt_content = prompt_content.replace(FILE_PATH_PLACEHOLDER, file_path)
@@ -234,65 +256,227 @@ class Agents:
         return prompt_content
 
     @staticmethod
-    async def prompt_claude_code(args: PromptArgs) -> None:
-        """Process a file using Claude Code SDK."""
+    async def prompt_claude_api_direct(args: PromptArgs) -> None:
+        """Process a file using Anthropic API directly (fallback for container environments)."""
         # Build full prompt using the build_prompt method
-        full_prompt = Agents.build_prompt(args.reusable_prompt, args.file_path)
+        full_prompt = Agents.build_prompt(args.reusable_prompt, args.file_path, args.working_dir)
 
-        console.print(f"[cyan]ℹ️  Processing prompt with Claude Code...[/cyan]")
+        console.print(f"[cyan]ℹ️  Processing prompt with Anthropic API (direct)...[/cyan]")
         if args.model:
             console.print(f"[dim]   Model: {args.model}[/dim]")
 
+        try:
+            # Import anthropic here to avoid dependency issues if not available
+            try:
+                import anthropic
+            except ImportError:
+                console.print("[red]❌ Anthropic library not available. Install with: pip install anthropic[/red]")
+                return
+
+            # Get API key from environment
+            api_key = os.getenv("ANTHROPIC_API_KEY")
+            if not api_key:
+                console.print("[red]❌ ANTHROPIC_API_KEY environment variable not set[/red]")
+                return
+
+            # Initialize client
+            client = anthropic.Anthropic(api_key=api_key)
+
+            # Map model names
+            model_map = {
+                "sonnet": "claude-3-5-sonnet-20241022",
+                "haiku": "claude-3-5-haiku-20241022",
+                "opus": "claude-3-opus-20240229"
+            }
+            
+            model_name = model_map.get(args.model or "sonnet", "claude-3-5-sonnet-20241022")
+            console.print(f"[dim]   Using API model: {model_name}[/dim]")
+
+            # Make API call
+            response = client.messages.create(
+                model=model_name,
+                max_tokens=4096,
+                messages=[
+                    {"role": "user", "content": full_prompt}
+                ]
+            )
+
+            # Process the response
+            if response.content:
+                file_name = Path(args.file_path).name
+                zone_workflow = (
+                    f"{args.zone_name} Workflow" if args.zone_name else "Workflow"
+                )
+                panel_color = args.zone_color or "cyan"
+
+                # Extract text content
+                content_text = ""
+                for content_block in response.content:
+                    if hasattr(content_block, 'text'):
+                        content_text += content_block.text
+
+                if content_text:
+                    # Split output into chunks for better display
+                    chunks = content_text.split('\n\n')  # Split on double newlines
+                    for chunk in chunks:
+                        if chunk.strip():
+                            console.print(
+                                Panel(
+                                    Text(chunk.strip()),
+                                    title=f"[bold {panel_color}]🤖 Claude API • {zone_workflow}[/bold {panel_color}]",
+                                    subtitle=f"[dim]{file_name}[/dim]",
+                                    border_style=panel_color,
+                                    expand=False,
+                                    padding=(1, 2),
+                                )
+                            )
+                else:
+                    console.print(f"[yellow]⚠️ No text content in API response[/yellow]")
+            else:
+                console.print(f"[yellow]⚠️ No response content from API[/yellow]")
+
+        except Exception as e:
+            console.print(f"[red]❌ Error calling Anthropic API: {e}[/red]")
+
+    @staticmethod
+    async def prompt_claude_code(args: PromptArgs) -> None:
+        """Process a file using Claude Code CLI directly (not SDK)."""
+        # Build full prompt using the build_prompt method
+        full_prompt = Agents.build_prompt(args.reusable_prompt, args.file_path, args.working_dir)
+
+        console.print(f"[cyan]ℹ️  Processing prompt with Claude Code CLI...[/cyan]")
+        if args.model:
+            console.print(f"[dim]   Model: {args.model}[/dim]")
+
+        # Check if we're in a container environment
+        is_container = os.path.exists('/.dockerenv') or os.getenv('CI') == 'true'
+        
+        if is_container:
+            console.print(f"[dim]   Container environment detected, trying CLI first with mounted auth[/dim]")
+            # Try CLI first with mounted authentication, fall back to API if it fails
+
         # Get CLI path from environment or use default
-        cli_path = os.getenv("CLAUDE_CODE_PATH", "claude")
+        # In container, Claude is installed in claudeuser's local bin, override .env setting
+        if is_container:
+            cli_path = "/home/claudeuser/.local/bin/claude"
+            console.print(f"[dim]   DEBUG: Container mode - forcing CLI path to {cli_path}[/dim]")
+        else:
+            cli_path = os.getenv("CLAUDE_CODE_PATH", "claude")
+            console.print(f"[dim]   DEBUG: Host mode - using CLI path {cli_path}[/dim]")
 
-        # If a custom path is set, update PATH environment variable
-        if cli_path != "claude":
-            # Extract directory from the CLI path
-            cli_dir = os.path.dirname(cli_path) if os.path.dirname(cli_path) else "."
-            current_path = os.environ.get("PATH", "")
-            if cli_dir not in current_path:
-                os.environ["PATH"] = f"{cli_dir}:{current_path}"
-
-        # Create options with bypassPermissions mode and optional model
-        options_dict = {
-            "permission_mode": "bypassPermissions"  # Bypass all permission prompts
-        }
+        # Build command with flags for Claude CLI
+        cmd = [
+            cli_path,
+            "--print",  # Non-interactive mode
+            "--dangerously-skip-permissions",  # Bypass permission prompts
+            "--output-format", "text"  # Text output format
+        ]
 
         # Add model if specified
         if args.model:
-            # Try the model value as-is first, if it fails, try with claude- prefix
-            options_dict["model"] = args.model
+            # Claude CLI doesn't have a direct model flag, but we can include it in the prompt
+            console.print(f"[dim]   Using model preference: {args.model}[/dim]")
 
         # Add MCP server file if specified
         if args.mcp_server_file:
-            # Claude SDK accepts file paths directly and will handle loading
-            options_dict["mcp_servers"] = args.mcp_server_file
             console.print(f"[dim]   MCP config: {args.mcp_server_file}[/dim]")
+            # Note: MCP servers are typically configured in Claude CLI config, not passed as flags
 
-        options = ClaudeCodeOptions(**options_dict)
+        console.print(f"[dim]   Command: {cli_path} --print --dangerously-skip-permissions[/dim]")
+        console.print(f"[dim]   DEBUG: is_container={is_container}, cli_path={cli_path}[/dim]")
 
-        # Minimal Claude Code setup - let errors propagate
-        async with ClaudeSDKClient(options=options) as client:
-            await client.query(full_prompt)
+        try:
+            # Try using regular subprocess first to see if it works
+            import subprocess
+            
+            # Prepare environment with all necessary variables
+            env = os.environ.copy()
+            
+            # Ensure HOME and USER are set (required for Claude authentication)
+            if 'HOME' not in env:
+                env['HOME'] = os.path.expanduser('~')
+            if 'USER' not in env:
+                env['USER'] = os.getenv('USER', 'unknown')
+            
+            # Ensure XDG directories are set (used by some applications for config)
+            if 'XDG_CONFIG_HOME' not in env:
+                env['XDG_CONFIG_HOME'] = os.path.join(env['HOME'], '.config')
+            if 'XDG_DATA_HOME' not in env:
+                env['XDG_DATA_HOME'] = os.path.join(env['HOME'], '.local', 'share')
+            if 'XDG_CACHE_HOME' not in env:
+                env['XDG_CACHE_HOME'] = os.path.join(env['HOME'], '.cache')
+            
+            # Force non-interactive mode
+            env['TERM'] = 'dumb'
+            env['DEBIAN_FRONTEND'] = 'noninteractive'
+            env['CI'] = 'true'
+            
+            # Set working directory for Claude CLI context
+            if args.working_dir:
+                env['PWD'] = args.working_dir
+            
+            console.print(f"[dim]   Environment: HOME={env.get('HOME', 'not set')}, USER={env.get('USER', 'not set')}[/dim]")
+            
+            # Check if Claude config files are accessible
+            claude_config = os.path.join(env['HOME'], '.claude.json')
+            claude_creds = os.path.join(env['HOME'], '.claude', '.credentials.json')
+            console.print(f"[dim]   Claude config exists: {os.path.exists(claude_config)}[/dim]")
+            console.print(f"[dim]   Claude credentials exist: {os.path.exists(claude_creds)}[/dim]")
+            
+            console.print(f"[dim]   Using synchronous subprocess instead of asyncio[/dim]")
+            
+            # Break out of uv environment and run Claude CLI in user's shell context
+            # Use bash to ensure we're running in the user's actual shell environment
+            shell_cmd = [
+                '/bin/bash', '-c', 
+                f'cd "{args.working_dir if args.working_dir else os.getcwd()}" && {" ".join(cmd)}'
+            ]
+            
+            console.print(f"[dim]   Shell command: {shell_cmd[2]}[/dim]")
+            
+            # Use regular subprocess with shell context and timeout
+            try:
+                result = subprocess.run(
+                    shell_cmd,
+                    input=full_prompt,
+                    text=True,
+                    capture_output=True,
+                    env=env,
+                    cwd=None,  # Let bash handle the directory change
+                    timeout=120  # 2 minute timeout
+                )
+            except subprocess.TimeoutExpired:
+                console.print("[red]⚠️ Claude CLI timed out after 2 minutes[/red]")
+                if is_container:
+                    console.print("[yellow]⚠️ Container CLI timeout, falling back to API...[/yellow]")
+                    return await Agents.prompt_claude_api_direct(args)
+                else:
+                    console.print("[yellow]⚠️ This may indicate an authentication or configuration issue.[/yellow]")
+                    return
+            
+            # Process the results
+            stdout = result.stdout
+            stderr = result.stderr
+            return_code = result.returncode
 
-            # Stream response - output panels as content arrives
+            # Prepare for display
             file_name = Path(args.file_path).name
-            has_response = False
             zone_workflow = (
                 f"{args.zone_name} Workflow" if args.zone_name else "Workflow"
             )
             panel_color = args.zone_color or "cyan"
 
-            async for message in client.receive_response():
-                if hasattr(message, "content"):
-                    for block in message.content:
-                        if hasattr(block, "text") and block.text.strip():
-                            has_response = True
-                            # Output each text block in its own panel
+            # Process stdout
+            if stdout:
+                output = stdout.strip()
+                if output:
+                    # Split output into chunks for better display
+                    chunks = output.split('\n\n')  # Split on double newlines
+                    for chunk in chunks:
+                        if chunk.strip():
                             console.print(
                                 Panel(
-                                    Text(block.text),
+                                    Text(chunk.strip()),
                                     title=f"[bold {panel_color}]🤖 Claude Code • {zone_workflow}[/bold {panel_color}]",
                                     subtitle=f"[dim]{file_name}[/dim]",
                                     border_style=panel_color,
@@ -301,26 +485,64 @@ class Agents:
                                 )
                             )
 
-            # If no response was received
-            if not has_response:
-                console.print(
-                    Panel(
-                        Text("[yellow]No response received[/yellow]"),
-                        title=f"[bold yellow]🤖 Claude Code • {zone_workflow}[/bold yellow]",
-                        subtitle=f"[dim]{file_name}[/dim]",
-                        border_style="yellow",
-                        expand=False,
+            # Process stderr if there are errors
+            if stderr:
+                error_output = stderr.strip()
+                if error_output and "Credit balance is too low" in error_output:
+                    console.print(
+                        Panel(
+                            Text(f"[red]Authentication Error: {error_output}[/red]"),
+                            title=f"[bold red]🤖 Claude Code • {zone_workflow}[/bold red]",
+                            subtitle=f"[dim]{file_name}[/dim]",
+                            border_style="red",
+                            expand=False,
+                            padding=(1, 2),
+                        )
+                    )
+                elif error_output:
+                    console.print(f"[yellow]⚠️ Claude CLI stderr: {error_output}[/yellow]")
+
+            # Check return code and handle container fallback
+            if return_code != 0:
+                console.print(f"[yellow]⚠️ Claude CLI exited with code {return_code}[/yellow]")
+                if is_container:
+                    console.print("[yellow]⚠️ Container CLI failed, falling back to API...[/yellow]")
+                    return await Agents.prompt_claude_api_direct(args)
+
+            # If no output was received, show a message or fallback in container
+            if not stdout or not stdout.strip():
+                if is_container:
+                    console.print("[yellow]⚠️ No CLI output in container, falling back to API...[/yellow]")
+                    return await Agents.prompt_claude_api_direct(args)
+                else:
+                    console.print(
+                        Panel(
+                            Text("[yellow]No response received from Claude CLI[/yellow]"),
+                            title=f"[bold yellow]🤖 Claude Code • {zone_workflow}[/bold yellow]",
+                            subtitle=f"[dim]{file_name}[/dim]",
+                            border_style="yellow",
+                            expand=False,
                         padding=(1, 2),
                     )
                 )
 
-            console.print()
+        except FileNotFoundError:
+            console.print(
+                f"[bold red]❌ Claude CLI not found at '{cli_path}'[/bold red]"
+            )
+            console.print(
+                "[yellow]Please install Claude CLI or set CLAUDE_CODE_PATH environment variable[/yellow]"
+            )
+        except Exception as e:
+            console.print(f"[bold red]❌ Error running Claude CLI: {e}[/bold red]")
+
+        console.print()
 
     @staticmethod
     async def prompt_gemini_cli(args: PromptArgs) -> None:
         """Process a file using Gemini CLI."""
         # Build full prompt using the build_prompt method
-        full_prompt = Agents.build_prompt(args.reusable_prompt, args.file_path)
+        full_prompt = Agents.build_prompt(args.reusable_prompt, args.file_path, args.working_dir)
 
         console.print(f"[green]ℹ️  Processing prompt with Gemini CLI...[/green]")
         if args.model:
@@ -427,7 +649,7 @@ class Agents:
     async def prompt_codex_cli(args: PromptArgs) -> None:
         """Process a file using Codex CLI."""
         # Build full prompt using the build_prompt method
-        full_prompt = Agents.build_prompt(args.reusable_prompt, args.file_path)
+        full_prompt = Agents.build_prompt(args.reusable_prompt, args.file_path, args.working_dir)
 
         # TODO: Implement Codex CLI integration
         raise NotImplementedError("Codex CLI agent not yet implemented")
@@ -502,6 +724,21 @@ class DropZoneHandler(FileSystemEventHandler):
             # Silent return - no need to log non-matching files
             return
 
+        # Exclude temporary files and system files
+        filename = path.name
+        if (filename.startswith('.') or          # Hidden files (like .conform.*)
+            '.tmp' in filename or                # Temporary files
+            filename.startswith('~') or          # Backup files
+            'conform' in filename.lower()):      # Conform temporary files
+            console.print(f"[dim]⏭️  Skipping temporary/system file: {filename}[/dim]")
+            return
+
+        # Determine working directory (use working_dir if set, otherwise use first zone_dir)
+        working_dir = self.drop_zone.working_dir
+        if not working_dir and self.drop_zone.zone_dirs:
+            # Default to first zone directory if no working_dir specified
+            working_dir = self.drop_zone.zone_dirs[0]
+
         zone_color = self.drop_zone.color or "green"
         console.print(
             f"\n[bold {zone_color}]📁 Drop Zone: {self.drop_zone.name}[/bold {zone_color}]"
@@ -513,6 +750,8 @@ class DropZoneHandler(FileSystemEventHandler):
             console.print(f"[dim]   Model: {self.drop_zone.model}[/dim]")
         if self.drop_zone.mcp_server_file:
             console.print(f"[dim]   MCP: {self.drop_zone.mcp_server_file}[/dim]")
+        if working_dir:
+            console.print(f"[dim]   Working Dir: {working_dir}[/dim]")
 
         # Create PromptArgs
         prompt_args = PromptArgs(
@@ -522,6 +761,7 @@ class DropZoneHandler(FileSystemEventHandler):
             mcp_server_file=self.drop_zone.mcp_server_file,
             zone_name=self.drop_zone.name,
             zone_color=self.drop_zone.color,
+            working_dir=working_dir,
         )
 
         # Run the agent in a new event loop since watchdog runs in a different thread

@@ -1,6 +1,9 @@
 ---
 name: Morning Debrief
-allowed-tools: Bash, Read, Write
+tools:
+  bash: true
+  read: true
+  write: true
 description: Transcribe morning debrief audio and analyze for engineering ideas and priorities
 ---
 

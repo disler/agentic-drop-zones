@@ -1,0 +1,14 @@
+# Test dependencies for Agentic Drop Zone
+pytest>=7.0
+pytest-asyncio>=0.21
+pytest-mock>=3.10
+pytest-cov>=4.0
+coverage>=7.0
+
+# Production dependencies (for testing)
+claude-code-sdk
+pydantic
+watchdog
+pyyaml
+python-dotenv
+rich

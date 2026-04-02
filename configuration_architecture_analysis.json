@@ -1,0 +1,519 @@
+{
+  "analysis": {
+    "timestamp": "2025-09-17T00:00:00Z",
+    "issue": "Task detection logic is hard-coded instead of being configurable",
+    "scope": "Configuration architecture refactoring for workflow flexibility"
+  },
+  
+  "current_configuration_structure": {
+    "drops_gh_yaml": {
+      "structure": "Workflow-based configuration with phases",
+      "strengths": [
+        "Clear phase-based workflow definition",
+        "Agent configuration per phase",
+        "Issue filtering and label management",
+        "Dependency tracking between phases",
+        "Output pattern configuration"
+      ],
+      "weaknesses": [
+        "No task detection pattern configuration",
+        "No validation rule definitions",
+        "No phase-specific requirements specification",
+        "Missing agent output format expectations"
+      ],
+      "current_fields": {
+        "workflow_phases": ["analyze", "tasks", "implement", "test", "document"],
+        "agent_config": ["type", "prompt", "model", "mcp"],
+        "issue_filter": ["labels", "state", "assignee"],
+        "output_config": ["specs_folder", "file_pattern", "task_pattern"]
+      }
+    },
+    
+    "agent_prompts": {
+      "create_tasks_md": {
+        "purpose": "Decompose analysis into numbered tasks",
+        "current_approach": "Hard-coded task format in prompt",
+        "output_expectations": "Markdown files with specific structure",
+        "github_integration": "Hard-coded comment patterns"
+      },
+      "implement_tasks_md": {
+        "purpose": "Sequential task implementation",
+        "dependency_detection": "Relies on hard-coded task checklist patterns",
+        "validation_approach": "Manual file existence checks"
+      }
+    },
+    
+    "python_script": {
+      "hard_coded_elements": [
+        "Task detection patterns in detect_task_checklists()",
+        "Specific regex patterns for task identification",
+        "Fixed comment body parsing logic",
+        "Hard-coded dependency validation in check_dependencies()"
+      ],
+      "inflexible_components": [
+        "search_for_task_checklist() function",
+        "Task pattern matching logic",
+        "Phase-specific validation rules"
+      ]
+    }
+  },
+  
+  "required_configuration_schema_changes": {
+    "workflow_phase_enhancements": {
+      "task_detection": {
+        "description": "Configurable patterns for detecting tasks in different phases",
+        "schema": {
+          "task_detection": {
+            "patterns": ["array of regex patterns"],
+            "search_locations": ["body", "comments", "files"],
+            "required_patterns": ["minimum patterns that must match"],
+            "validation_rules": ["custom validation logic"]
+          }
+        },
+        "example": {
+          "task_detection": {
+            "patterns": [
+              "Task Checklist",
+              "Implementation Task Breakdown",
+              "Task \\d+:",
+              "- \\[[ x]\\]"
+            ],
+            "search_locations": ["body", "comments"],
+            "required_patterns": 2,
+            "validation_rules": ["must_have_numbered_tasks", "must_have_checkboxes"]
+          }
+        }
+      },
+      
+      "dependency_validation": {
+        "description": "Configurable dependency validation rules per phase",
+        "schema": {
+          "dependency_validation": {
+            "file_requirements": ["array of required file patterns"],
+            "content_requirements": ["array of content validation rules"],
+            "custom_validators": ["array of custom validation functions"],
+            "failure_actions": ["actions to take on validation failure"]
+          }
+        },
+        "example": {
+          "dependency_validation": {
+            "file_requirements": [
+              "issue-{issue_number}-*.md",
+              "task-summary.md"
+            ],
+            "content_requirements": [
+              "must_contain_task_breakdown",
+              "must_have_acceptance_criteria"
+            ],
+            "custom_validators": ["validate_task_numbering", "validate_dependencies"],
+            "failure_actions": ["add_blocked_label", "post_dependency_comment"]
+          }
+        }
+      },
+      
+      "output_validation": {
+        "description": "Expected output formats and validation rules",
+        "schema": {
+          "output_validation": {
+            "required_formats": ["array of expected output formats"],
+            "content_patterns": ["patterns that must exist in output"],
+            "quality_gates": ["validation checkpoints"],
+            "success_criteria": ["criteria for phase completion"]
+          }
+        },
+        "example": {
+          "output_validation": {
+            "required_formats": ["markdown_with_checkboxes", "github_comment"],
+            "content_patterns": ["Task \\d+:", "## Implementation"],
+            "quality_gates": ["all_tasks_numbered", "dependencies_mapped"],
+            "success_criteria": ["github_checklist_posted", "task_files_created"]
+          }
+        }
+      }
+    },
+    
+    "agent_configuration_enhancements": {
+      "output_format_specification": {
+        "description": "Define expected output formats for each agent",
+        "schema": {
+          "output_format": {
+            "type": "string (markdown|json|yaml|github_comment)",
+            "structure": "object defining expected structure",
+            "validation_schema": "JSON schema for output validation",
+            "post_processing": "array of post-processing steps"
+          }
+        },
+        "example": {
+          "output_format": {
+            "type": "github_comment",
+            "structure": {
+              "title": "Implementation Task Breakdown",
+              "sections": ["Task Checklist", "Implementation Notes"],
+              "task_format": "- [ ] **Task {N}**: {Title}"
+            },
+            "validation_schema": "task_checklist_schema.json",
+            "post_processing": ["update_issue_body", "create_task_files"]
+          }
+        }
+      },
+      
+      "validation_rules": {
+        "description": "Agent-specific validation and quality rules",
+        "schema": {
+          "validation_rules": {
+            "input_validation": ["rules for validating input"],
+            "output_validation": ["rules for validating output"],
+            "business_rules": ["domain-specific validation rules"],
+            "error_handling": ["error handling strategies"]
+          }
+        },
+        "example": {
+          "validation_rules": {
+            "input_validation": ["issue_has_analysis", "analysis_has_acceptance_criteria"],
+            "output_validation": ["tasks_are_numbered", "tasks_have_descriptions"],
+            "business_rules": ["max_tasks_per_issue", "task_effort_estimation"],
+            "error_handling": ["retry_on_format_error", "escalate_on_validation_failure"]
+          }
+        }
+      }
+    },
+    
+    "global_configuration_additions": {
+      "validation_schemas": {
+        "description": "Centralized validation schema definitions",
+        "location": "validation_schemas section in drops-gh.yaml",
+        "purpose": "Reusable validation rules across phases and agents"
+      },
+      
+      "custom_validators": {
+        "description": "Custom validation function definitions",
+        "location": "custom_validators section in drops-gh.yaml",
+        "purpose": "Extensible validation logic without code changes"
+      },
+      
+      "error_handling_strategies": {
+        "description": "Configurable error handling and recovery strategies",
+        "location": "error_handling section in drops-gh.yaml",
+        "purpose": "Consistent error handling across all phases"
+      }
+    }
+  },
+  
+  "agent_prompt_modifications_needed": {
+    "create_tasks_md": {
+      "current_issues": [
+        "Hard-coded task format expectations",
+        "Fixed GitHub comment structure",
+        "Inflexible task numbering approach",
+        "No validation rule specification"
+      ],
+      "required_changes": [
+        {
+          "section": "Task Decomposition",
+          "change": "Replace hard-coded format with configurable template variables",
+          "implementation": "Use [[TASK_FORMAT_TEMPLATE]] and [[VALIDATION_RULES]] placeholders"
+        },
+        {
+          "section": "GitHub Issue Task List",
+          "change": "Make comment structure configurable",
+          "implementation": "Use [[GITHUB_COMMENT_TEMPLATE]] placeholder with dynamic structure"
+        },
+        {
+          "section": "Output Validation",
+          "change": "Add configurable validation checkpoints",
+          "implementation": "Include [[OUTPUT_VALIDATION_RULES]] and [[SUCCESS_CRITERIA]] sections"
+        }
+      ],
+      "new_template_variables": [
+        "[[TASK_FORMAT_TEMPLATE]]",
+        "[[VALIDATION_RULES]]",
+        "[[GITHUB_COMMENT_TEMPLATE]]",
+        "[[OUTPUT_VALIDATION_RULES]]",
+        "[[SUCCESS_CRITERIA]]",
+        "[[QUALITY_GATES]]"
+      ]
+    },
+    
+    "implement_tasks_md": {
+      "current_issues": [
+        "Hard-coded task detection logic",
+        "Fixed dependency validation approach",
+        "Inflexible progress tracking format"
+      ],
+      "required_changes": [
+        {
+          "section": "Verify Dependencies",
+          "change": "Replace hard-coded checks with configurable validation",
+          "implementation": "Use [[DEPENDENCY_VALIDATION_RULES]] and [[REQUIRED_PATTERNS]]"
+        },
+        {
+          "section": "Sequential Task Implementation",
+          "change": "Make task detection configurable",
+          "implementation": "Use [[TASK_DETECTION_PATTERNS]] and [[TASK_VALIDATION_RULES]]"
+        },
+        {
+          "section": "Update GitHub Task Checklist",
+          "change": "Make progress tracking format configurable",
+          "implementation": "Use [[PROGRESS_UPDATE_TEMPLATE]] and [[COMPLETION_PATTERNS]]"
+        }
+      ],
+      "new_template_variables": [
+        "[[DEPENDENCY_VALIDATION_RULES]]",
+        "[[REQUIRED_PATTERNS]]",
+        "[[TASK_DETECTION_PATTERNS]]",
+        "[[TASK_VALIDATION_RULES]]",
+        "[[PROGRESS_UPDATE_TEMPLATE]]",
+        "[[COMPLETION_PATTERNS]]"
+      ]
+    },
+    
+    "general_prompt_enhancements": {
+      "dynamic_validation": {
+        "description": "Add configurable validation sections to all prompts",
+        "implementation": "Include validation rule placeholders that are populated from configuration"
+      },
+      "error_handling": {
+        "description": "Add configurable error handling instructions",
+        "implementation": "Include error handling strategy placeholders"
+      },
+      "output_format_specification": {
+        "description": "Make output formats configurable rather than hard-coded",
+        "implementation": "Use template variables for all output format specifications"
+      }
+    }
+  },
+  
+  "python_script_refactoring_approach": {
+    "configuration_loading": {
+      "current_state": "Basic YAML loading with Pydantic validation",
+      "required_changes": [
+        "Load validation schemas from configuration",
+        "Parse custom validator definitions",
+        "Initialize configurable validation rules",
+        "Load template variables for agent prompts"
+      ],
+      "implementation_approach": {
+        "validation_registry": "Create ValidationRegistry class to manage all validation rules",
+        "template_processor": "Create TemplateProcessor class to handle dynamic template variable replacement",
+        "configuration_validator": "Enhance configuration validation to include new schema elements"
+      }
+    },
+    
+    "task_detection_refactoring": {
+      "current_function": "detect_task_checklists() with hard-coded patterns",
+      "new_approach": {
+        "function_name": "validate_phase_requirements()",
+        "parameters": ["issue", "phase_config", "validation_rules"],
+        "implementation": [
+          "Load patterns from phase configuration",
+          "Apply configurable validation rules",
+          "Use pluggable validator functions",
+          "Return detailed validation results"
+        ]
+      },
+      "code_structure": {
+        "base_class": "PhaseValidator",
+        "implementations": ["TaskDetectionValidator", "DependencyValidator", "OutputValidator"],
+        "registry": "ValidatorRegistry for managing validator instances"
+      }
+    },
+    
+    "dependency_validation_refactoring": {
+      "current_function": "check_dependencies() with hard-coded logic",
+      "new_approach": {
+        "function_name": "validate_dependencies()",
+        "parameters": ["issue", "phase_config", "dependency_rules"],
+        "implementation": [
+          "Load dependency rules from configuration",
+          "Apply configurable file and content validation",
+          "Use custom validator functions",
+          "Provide detailed failure reporting"
+        ]
+      },
+      "validation_types": [
+        "FileExistenceValidator",
+        "ContentPatternValidator", 
+        "CustomFunctionValidator",
+        "BusinessRuleValidator"
+      ]
+    },
+    
+    "template_processing": {
+      "current_state": "Simple string replacement for basic placeholders",
+      "required_enhancement": {
+        "dynamic_templates": "Support for complex template structures from configuration",
+        "conditional_logic": "Template sections that appear based on configuration",
+        "validation_injection": "Automatic injection of validation rules into prompts",
+        "format_adaptation": "Dynamic format adaptation based on agent output requirements"
+      },
+      "implementation": {
+        "template_engine": "Jinja2-based template processing for complex logic",
+        "variable_resolver": "ConfigurableVariableResolver class",
+        "validation_injector": "ValidationRuleInjector for automatic rule insertion"
+      }
+    },
+    
+    "error_handling_enhancement": {
+      "current_state": "Basic exception handling with console output",
+      "required_improvements": [
+        "Configurable error handling strategies",
+        "Automatic retry logic based on error type",
+        "Escalation procedures for validation failures",
+        "Detailed error reporting with context"
+      ],
+      "implementation": {
+        "error_handler_registry": "Registry of configurable error handling strategies",
+        "retry_manager": "ConfigurableRetryManager for automatic retry logic",
+        "escalation_engine": "EscalationEngine for handling validation failures"
+      }
+    }
+  },
+  
+  "implementation_roadmap": {
+    "phase_1_configuration_schema": {
+      "description": "Extend configuration schema to support new validation and template features",
+      "tasks": [
+        "Add task_detection section to WorkflowPhase model",
+        "Add dependency_validation section to WorkflowPhase model", 
+        "Add output_validation section to WorkflowPhase model",
+        "Add validation_schemas section to global configuration",
+        "Add custom_validators section to global configuration",
+        "Update Pydantic models with new schema elements"
+      ],
+      "estimated_effort": "4-6 hours",
+      "dependencies": ["Current configuration structure analysis"]
+    },
+    
+    "phase_2_validation_framework": {
+      "description": "Create configurable validation framework",
+      "tasks": [
+        "Create ValidationRegistry class",
+        "Implement PhaseValidator base class",
+        "Create TaskDetectionValidator implementation",
+        "Create DependencyValidator implementation", 
+        "Create OutputValidator implementation",
+        "Implement ValidatorRegistry for managing validators"
+      ],
+      "estimated_effort": "8-10 hours",
+      "dependencies": ["Phase 1 completion"]
+    },
+    
+    "phase_3_template_processing": {
+      "description": "Implement dynamic template processing system",
+      "tasks": [
+        "Create TemplateProcessor class with Jinja2 integration",
+        "Implement ConfigurableVariableResolver",
+        "Create ValidationRuleInjector",
+        "Update prompt loading to use template processing",
+        "Add template variable population from configuration"
+      ],
+      "estimated_effort": "6-8 hours", 
+      "dependencies": ["Phase 2 completion"]
+    },
+    
+    "phase_4_script_refactoring": {
+      "description": "Refactor Python script to use configurable validation",
+      "tasks": [
+        "Replace detect_task_checklists() with validate_phase_requirements()",
+        "Replace check_dependencies() with validate_dependencies()",
+        "Update WorkflowPhaseProcessor to use new validation framework",
+        "Add error handling strategy configuration",
+        "Update configuration loading to support new schema"
+      ],
+      "estimated_effort": "10-12 hours",
+      "dependencies": ["Phase 3 completion"]
+    },
+    
+    "phase_5_agent_prompt_updates": {
+      "description": "Update agent prompts to use configurable templates",
+      "tasks": [
+        "Update create_tasks.md with template variables",
+        "Update implement_tasks.md with template variables", 
+        "Add validation rule sections to all prompts",
+        "Add error handling instruction templates",
+        "Test template variable replacement"
+      ],
+      "estimated_effort": "4-6 hours",
+      "dependencies": ["Phase 4 completion"]
+    },
+    
+    "phase_6_testing_validation": {
+      "description": "Test and validate the new configurable system",
+      "tasks": [
+        "Create test configuration with different validation rules",
+        "Test task detection with various patterns",
+        "Validate dependency checking with different rules",
+        "Test error handling and escalation procedures",
+        "Validate template processing with complex scenarios"
+      ],
+      "estimated_effort": "6-8 hours",
+      "dependencies": ["Phase 5 completion"]
+    }
+  },
+  
+  "benefits_of_refactoring": {
+    "flexibility": [
+      "Different workflows can have different task detection patterns",
+      "Validation rules can be customized per project or team",
+      "Output formats can be adapted without code changes",
+      "New validation types can be added through configuration"
+    ],
+    "maintainability": [
+      "No code changes required for new validation rules",
+      "Configuration-driven behavior reduces technical debt",
+      "Easier to test different workflow configurations",
+      "Clear separation between logic and configuration"
+    ],
+    "extensibility": [
+      "New validator types can be added as plugins",
+      "Custom validation functions can be defined in configuration",
+      "Template system supports complex dynamic content",
+      "Error handling strategies can be customized per use case"
+    ],
+    "reliability": [
+      "Consistent validation across all phases",
+      "Configurable retry and error handling",
+      "Better error reporting and debugging",
+      "Validation rules are explicitly documented in configuration"
+    ]
+  },
+  
+  "risks_and_mitigation": {
+    "configuration_complexity": {
+      "risk": "Configuration becomes too complex for users to manage",
+      "mitigation": [
+        "Provide sensible defaults for all configuration options",
+        "Create configuration templates for common use cases",
+        "Add configuration validation with helpful error messages",
+        "Provide documentation with examples"
+      ]
+    },
+    "backward_compatibility": {
+      "risk": "Existing workflows break with new configuration schema",
+      "mitigation": [
+        "Implement configuration migration utilities",
+        "Support legacy configuration format during transition",
+        "Provide clear migration documentation",
+        "Test with existing workflow configurations"
+      ]
+    },
+    "performance_impact": {
+      "risk": "Dynamic validation and template processing adds overhead",
+      "mitigation": [
+        "Cache compiled templates and validation rules",
+        "Optimize validation rule execution",
+        "Profile performance with realistic workloads",
+        "Provide configuration options to disable expensive validations"
+      ]
+    },
+    "debugging_complexity": {
+      "risk": "Configuration-driven behavior is harder to debug",
+      "mitigation": [
+        "Add comprehensive logging for validation decisions",
+        "Provide debug mode with detailed validation traces",
+        "Create validation rule testing utilities",
+        "Include configuration validation in error messages"
+      ]
+    }
+  }
+}

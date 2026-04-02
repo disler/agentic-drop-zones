@@ -1,0 +1,91 @@
+# Docker Compose for Agentic Drop Zone with Claude Code
+# Production-ready container orchestration
+
+version: '3.8'
+
+services:
+  agentic-dropzone:
+    build:
+      context: .
+      dockerfile: Dockerfile.alpine
+      args:
+        - CLAUDE_CODE_VERSION=latest
+    container_name: agentic-dropzone-claude
+    restart: unless-stopped
+    
+    # Environment configuration
+    environment:
+      - CLAUDE_CONFIG_DIR=/home/claudeuser/.claude
+      - SHELL=/bin/bash
+      - DEVCONTAINER=true
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+    
+    # Volume mounts for persistence and authentication
+    volumes:
+      # Mount host Claude authentication directory
+      - ${HOME}/.claude:/home/claudeuser/.claude:rw
+      # Mount workspace for file processing
+      - ./agentic_drop_zone:/workspace/agentic_drop_zone:rw
+      - ./test_dropzone:/workspace/test_dropzone:rw
+      - ./specs:/workspace/specs:rw
+      - ./work:/workspace/work:rw
+      - ./processed:/workspace/processed:rw
+      # Mount configuration files
+      - ./drops.yaml:/workspace/drops.yaml:ro
+      - ./.env:/workspace/.env:ro
+    
+    # Network configuration
+    networks:
+      - dropzone-network
+    
+    # Resource limits for production
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+          cpus: '0.5'
+        reservations:
+          memory: 512M
+          cpus: '0.25'
+    
+    # Health check
+    healthcheck:
+      test: ["CMD", "claude", "--help"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    
+    # Logging configuration
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Optional: Redis for caching (if needed for scaling)
+  redis:
+    image: redis:7-alpine
+    container_name: agentic-dropzone-redis
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+    networks:
+      - dropzone-network
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+          cpus: '0.1'
+
+networks:
+  dropzone-network:
+    driver: bridge
+    name: agentic-dropzone-net
+
+volumes:
+  redis-data:
+    driver: local
+    name: agentic-dropzone-redis

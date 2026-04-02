@@ -1,0 +1,60 @@
+# Official Claude Code Container - Using Official Installation Method
+FROM ubuntu:22.04
+
+# Set environment variables for non-interactive operation
+ENV DEBIAN_FRONTEND=noninteractive
+ENV TERM=dumb
+ENV CI=true
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y \
+    curl \
+    python3 \
+    python3-pip \
+    python3-venv \
+    git \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create a non-root user for Claude with proper permissions
+RUN useradd -m -s /bin/bash claudeuser
+
+# Switch to the claude user
+USER claudeuser
+WORKDIR /home/claudeuser
+
+# Install official Claude CLI
+RUN curl -fsSL https://claude.ai/install.sh | bash
+
+# Set PATH for Claude CLI
+ENV PATH="/home/claudeuser/.local/bin:$PATH"
+
+# Install UV for Python dependency management
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/home/claudeuser/.cargo/bin:$PATH"
+
+# Copy application files
+COPY --chown=claudeuser:claudeuser . /workspace
+WORKDIR /workspace
+
+# Set proper permissions
+RUN chmod +x sfs_agentic_drop_zone.py
+
+# Create necessary directories
+RUN mkdir -p agentic_drop_zone/echo_zone \
+    test_dropzone \
+    specs \
+    work \
+    processed \
+    logs
+
+# Set environment variables for container operation
+ENV CLAUDE_CONFIG_DIR=/home/claudeuser/.claude
+ENV ANTHROPIC_API_KEY=""
+
+# Health check to verify Claude CLI is working
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD claude --version || exit 1
+
+# Default command using UV
+CMD ["uv", "run", "sfs_agentic_drop_zone.py"]

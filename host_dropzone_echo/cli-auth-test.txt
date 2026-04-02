@@ -1,0 +1,1 @@
+Test CLI authentication in container
