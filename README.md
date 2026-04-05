@@ -224,11 +224,70 @@ The system comes with several pre-configured workflows. Each requires specific s
 
 **Output:** Generates markdown debrief files with comprehensive analysis in `morning_debrief_zone/debrief_output/<date_time>/`
 
-## Improvements
+### 💰 Finance Categorizer Zone
+**Directory:** `finance_categorizer_zone/`  
+**File Types:** `*.csv`, `*.txt`, `*.json`  
+**Purpose:** Automatically categorize financial transactions using AI analysis
 
-- The `zone_dirs` should be a single directory (`zone_dir`), and this should be passed into each prompt as a prompt variable (## Variables) and used to create the output directory. Right now it's static in the respective prompts.
-- Get Codex CLI working (they don't have support for local .codex/config.toml at the time of writing)
-- Improve `Gemini CLI` streaming output to be more readable and less line by line based. They don't have an SDK, so we're using the CLI.
+**Requirements:**
+- No external API keys required
+- Uses Claude Code's built-in analysis capabilities
+
+**Usage:** Drop financial transaction files to:
+- Analyze transaction descriptions and amounts
+- Apply intelligent categorization rules
+- Generate standardized category assignments
+- Create formatted output with confidence scores
+- Preserve original transaction data
+
+### 🔍 Echo Zone
+**Directory:** `echo_zone/`  
+**File Types:** `*.txt`, `*.md`  
+**Purpose:** Simple echo workflow for testing and demonstration
+
+**Requirements:**
+- No special requirements
+
+**Usage:** Drop text files to test system functionality and see basic agent responses.
+
+## Recent Updates (v2.0.0)
+
+### 🏗️ Professional Workflow System
+- **Hierarchical Naming Strategy**: Implemented progressive numbering with alphabetical processing order
+- **Global Workflow Mechanics**: Non-negotiable file naming rules and universal workflow patterns
+- **Professional Makefile System**: 20+ management commands for development and operations
+
+### 📚 Comprehensive Documentation Suite
+- **Complete User Guide**: Step-by-step instructions for all workflows and configurations  
+- **Technical Documentation**: Architecture diagrams, implementation details, and extension points
+- **API Reference**: Complete configuration schema and integration examples
+- **Deployment Guide**: Production-ready deployment with multiple options (native, systemd, Docker)
+- **Maintenance Guide**: Operational procedures, monitoring, and troubleshooting
+- **Release Notes**: Detailed changelog with migration guidance
+
+### 🔧 System Architecture Enhancements
+- **Async Processing**: Event loop integration with real-time monitoring
+- **Rich Console Interface**: Colored panels with streaming responses and status tracking  
+- **YAML Configuration**: Pydantic-validated configuration with environment variables
+- **Error Recovery**: Structured error handling and rollback procedures
+- **Performance Planning**: Multi-processing queue system architecture documented
+
+### 📁 Complete Documentation
+All system documentation is available in the `specs/05-document/` directory:
+- `issue-7-user-documentation.md` - Complete user guide
+- `issue-7-technical-documentation.md` - Architecture and implementation  
+- `issue-7-api-documentation.md` - Configuration and integration reference
+- `issue-7-deployment-guide.md` - Production deployment procedures
+- `issue-7-maintenance-guide.md` - Operational maintenance guide
+- `issue-7-release-notes.md` - Version changelog and migration guide
+
+## Planned Improvements
+
+- **Multi-processing Queue System**: Concurrent file processing with worker pools
+- **Enhanced Monitoring**: Queue depth and performance metrics visibility
+- **Codex CLI Integration**: OpenAI GPT model support (pending CLI improvements)
+- **Dynamic Scaling**: Automatic worker pool adaptation based on load
+- **Queue Persistence**: Crash-resistant state management
 
 ## Master AI Coding 
 

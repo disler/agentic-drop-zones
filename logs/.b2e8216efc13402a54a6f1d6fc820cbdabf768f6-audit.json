@@ -1,0 +1,20 @@
+{
+    "keep": {
+        "days": true,
+        "amount": 14
+    },
+    "auditLog": "/home/nic/Library/git/agentic-drop-zones/logs/.b2e8216efc13402a54a6f1d6fc820cbdabf768f6-audit.json",
+    "files": [
+        {
+            "date": 1758052913456,
+            "name": "/home/nic/Library/git/agentic-drop-zones/logs/mcp-puppeteer-2025-09-16.log",
+            "hash": "819cef25b8e2a21ebd6a1559e3bb17f86cfe861e6aacd65078f9a8d99273efea"
+        },
+        {
+            "date": 1758102062674,
+            "name": "/home/nic/Library/git/agentic-drop-zones/logs/mcp-puppeteer-2025-09-17.log",
+            "hash": "d9c22ca11c71e3a876143a9b8de52842291349b19c0f916cfc1a630eeff68569"
+        }
+    ],
+    "hashType": "sha256"
+}

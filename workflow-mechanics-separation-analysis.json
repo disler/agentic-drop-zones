@@ -1,0 +1,380 @@
+{
+  "architectural_analysis": {
+    "current_state": {
+      "workflow_mechanics_embedded": {
+        "description": "Workflow mechanics are currently embedded within agent business logic files",
+        "locations": [
+          ".claude/commands/analyze_issue.md",
+          ".claude/commands/create_tasks.md", 
+          ".claude/commands/implement_tasks.md",
+          ".claude/commands/test_changes.md",
+          ".claude/commands/document_changes.md"
+        ],
+        "mechanics_identified": {
+          "file_lifecycle_management": {
+            "patterns": [
+              "mkdir -p \"[[SPECS_FOLDER]]/$PHASE_DIR\"",
+              "mv \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]/[[OUTPUT_FILE]]\" \"[[SPECS_FOLDER]]/[[CURRENT_PHASE_FOLDER]]/\"",
+              "rmdir \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]\""
+            ],
+            "validation_logic": [
+              "if [[ \"$PHASE_DIR\" == *\"/\"* ]]; then echo \"❌ ERROR: Phase folder cannot contain slashes\"; exit 1; fi",
+              "if [ ! -f \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]/[[OUTPUT_FILE]]\" ]; then echo \"❌ ERROR: Required file not found\"; exit 1; fi"
+            ],
+            "cleanup_procedures": [
+              "if [ -z \"$(ls -A \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]\")\"); then rmdir \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]\"; fi"
+            ]
+          },
+          "github_status_management": {
+            "label_operations": [
+              "gh issue edit ISSUE_NUMBER --add-label \"in-progress\"",
+              "gh issue edit ISSUE_NUMBER --remove-label \"in-progress\"",
+              "The system will automatically add \"analysis-complete\" and remove \"ready for development\" labels"
+            ],
+            "progress_comments": [
+              "gh issue comment ISSUE_NUMBER --body \"🤖 **Analysis Started**\"",
+              "gh issue comment ISSUE_NUMBER --body \"✅ **Analysis Complete**\"",
+              "gh issue comment ISSUE_NUMBER --body \"🔧 **Task Decomposition Started**\"",
+              "gh issue comment ISSUE_NUMBER --body \"⚙️ **Implementation Started**\""
+            ],
+            "status_tracking": [
+              "Progress tracking with emoji indicators",
+              "Structured comment templates with consistent formatting",
+              "Automatic label transitions between phases"
+            ]
+          },
+          "directory_structure_enforcement": {
+            "flat_directory_validation": [
+              "PHASE_DIR validation to prevent nested directories",
+              "Automatic creation of phase-specific folders",
+              "Cleanup of empty previous phase directories"
+            ],
+            "naming_conventions": [
+              "issue-{issue_number}-{issue_title_slug}.md",
+              "issue-{issue_number}-task-{task_number}-{task_title_slug}.md",
+              "issue-{issue_number}-implementation-summary.md",
+              "issue-{issue_number}-test-results.md"
+            ]
+          },
+          "error_handling_protocols": {
+            "file_operation_validation": [
+              "Verify source file exists before move operations",
+              "Verify source file removed after successful move",
+              "Exit with error codes on validation failures"
+            ],
+            "rollback_procedures": [
+              "Stop processing on critical errors",
+              "Add \"blocked\" label for unresolvable issues",
+              "Document blockers in task files"
+            ]
+          },
+          "phase_transition_rules": {
+            "dependency_validation": [
+              "Verify required files from previous phases",
+              "Content-based validation patterns",
+              "GitHub comment pattern detection"
+            ],
+            "handoff_verification": [
+              "File existence checks",
+              "Content validation requirements",
+              "Label state verification"
+            ]
+          }
+        }
+      },
+      "agent_business_logic_mixed": {
+        "description": "Pure business logic is mixed with workflow mechanics in the same files",
+        "business_logic_patterns": [
+          "Repository analysis and codebase understanding",
+          "Issue parsing and requirement extraction",
+          "Technical assessment and complexity evaluation",
+          "Implementation planning and task decomposition",
+          "Code implementation and testing strategies",
+          "Documentation creation and maintenance"
+        ],
+        "workflow_contamination": [
+          "File management commands embedded in business logic sections",
+          "GitHub API calls scattered throughout agent instructions",
+          "Phase transition logic mixed with domain-specific tasks",
+          "Error handling procedures duplicated across agents"
+        ]
+      }
+    },
+    "proposed_architecture": {
+      "global_workflow_mechanics_file": {
+        "file_path": "workflow-mechanics.md",
+        "purpose": "Centralized workflow mechanics that apply to all agents",
+        "structure": {
+          "file_lifecycle_management": {
+            "move_semantics": "Standardized file movement between phases with validation",
+            "naming_conventions": "Consistent file naming patterns across all phases",
+            "directory_structure": "Flat directory enforcement and cleanup procedures",
+            "validation_rules": "File existence checks and error handling"
+          },
+          "github_status_management": {
+            "label_operations": "Standardized label addition/removal procedures",
+            "progress_tracking": "Consistent comment templates and status updates",
+            "error_reporting": "Standardized error communication to GitHub issues"
+          },
+          "phase_transition_protocols": {
+            "dependency_validation": "Universal dependency checking procedures",
+            "handoff_verification": "Standardized phase completion verification",
+            "rollback_procedures": "Error recovery and rollback mechanisms"
+          },
+          "error_handling_framework": {
+            "validation_procedures": "Comprehensive validation rule sets",
+            "error_classification": "Standardized error types and responses",
+            "recovery_mechanisms": "Automated and manual recovery procedures"
+          }
+        }
+      },
+      "pure_agent_definitions": {
+        "file_locations": ".claude/commands/*.md (cleaned)",
+        "content_scope": "Business logic only - no workflow mechanics",
+        "characteristics": [
+          "Domain-specific analysis and implementation instructions",
+          "Technical requirements and acceptance criteria",
+          "Code quality standards and best practices",
+          "Testing strategies and validation approaches",
+          "Documentation requirements and standards"
+        ],
+        "reusability": "Agents can be used across different workflow systems",
+        "customization": "Users can modify business logic without breaking workflows"
+      },
+      "dynamic_prepending_system": {
+        "implementation_approach": "Python-based runtime prompt composition",
+        "process_flow": [
+          "1. Load workflow-mechanics.md content",
+          "2. Load agent business logic from .claude/commands/*.md",
+          "3. Determine phase-specific mechanics (first/middle/last)",
+          "4. Compose final prompt: [Workflow Mechanics] + [Agent Business Logic]",
+          "5. Execute agent with composed prompt"
+        ],
+        "phase_awareness": {
+          "first_phase": "No previous phase file dependencies",
+          "middle_phases": "Standard file movement and validation",
+          "last_phase": "Final cleanup and completion procedures"
+        },
+        "variable_substitution": "Dynamic replacement of placeholders with actual values"
+      }
+    },
+    "workflow_mechanics_extraction": {
+      "universal_mechanics": {
+        "description": "Mechanics that apply to all phases regardless of position",
+        "components": [
+          {
+            "name": "Progress Tracking Initialization",
+            "pattern": "gh issue edit ISSUE_NUMBER --add-label \"in-progress\"",
+            "purpose": "Mark issue as actively being processed"
+          },
+          {
+            "name": "Progress Comment Template",
+            "pattern": "gh issue comment ISSUE_NUMBER --body \"[EMOJI] **[PHASE] Started**\"",
+            "purpose": "Provide consistent status updates to stakeholders"
+          },
+          {
+            "name": "Directory Structure Validation",
+            "pattern": "if [[ \"$PHASE_DIR\" == *\"/\"* ]]; then echo \"❌ ERROR\"; exit 1; fi",
+            "purpose": "Enforce flat directory structure requirements"
+          },
+          {
+            "name": "Phase Directory Creation",
+            "pattern": "mkdir -p \"[[SPECS_FOLDER]]/$PHASE_DIR\"",
+            "purpose": "Ensure target phase directory exists"
+          },
+          {
+            "name": "Progress Tracking Completion",
+            "pattern": "gh issue edit ISSUE_NUMBER --remove-label \"in-progress\"",
+            "purpose": "Remove active processing indicator"
+          },
+          {
+            "name": "Error Handling Framework",
+            "pattern": "if [ ! -f \"file\" ]; then echo \"❌ ERROR\"; exit 1; fi",
+            "purpose": "Standardized error detection and reporting"
+          }
+        ]
+      },
+      "phase_specific_mechanics": {
+        "first_phase": {
+          "description": "Mechanics for phases with no previous dependencies",
+          "unique_components": [
+            "No file movement from previous phases",
+            "Initial file creation procedures",
+            "First-time directory setup"
+          ]
+        },
+        "middle_phases": {
+          "description": "Mechanics for phases with both previous and next phases",
+          "unique_components": [
+            "File movement from previous phase with validation",
+            "Previous phase directory cleanup",
+            "Dependency verification procedures"
+          ]
+        },
+        "last_phase": {
+          "description": "Mechanics for final phase with no next phase",
+          "unique_components": [
+            "Final workflow completion procedures",
+            "Comprehensive summary generation",
+            "Workflow-complete label assignment"
+          ]
+        }
+      },
+      "extracted_patterns": {
+        "file_movement_template": {
+          "validation": "if [ ! -f \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]/[[OUTPUT_FILE]]\" ]; then echo \"❌ ERROR: Required file not found\"; exit 1; fi",
+          "movement": "if mv \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]/[[OUTPUT_FILE]]\" \"[[SPECS_FOLDER]]/[[CURRENT_PHASE_FOLDER]]/\"; then echo \"✅ Successfully moved\"; else echo \"❌ ERROR: Failed to move\"; exit 1; fi",
+          "verification": "if [ ! -f \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]/[[OUTPUT_FILE]]\" ]; then echo \"✅ Source file properly removed\"; else echo \"❌ ERROR: Source file still exists\"; exit 1; fi",
+          "cleanup": "if [ -z \"$(ls -A \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]\")\"); then rmdir \"[[SPECS_FOLDER]]/[[PREVIOUS_PHASE_FOLDER]]\"; echo \"✅ Cleaned up empty directory\"; fi"
+        },
+        "github_status_template": {
+          "start_tracking": "gh issue edit ISSUE_NUMBER --add-label \"in-progress\"",
+          "progress_comment": "gh issue comment ISSUE_NUMBER --body \"[EMOJI] **[PHASE] Started**\\n\\n[DESCRIPTION]\\n\\n**Progress:**\\n- ✅ [COMPLETED_ITEM]\\n- 🔄 [CURRENT_ITEM]\\n- ⏳ [PENDING_ITEM]\"",
+          "completion_comment": "gh issue comment ISSUE_NUMBER --body \"✅ **[PHASE] Complete**\\n\\n[RESULTS_SUMMARY]\\n\\n**Next Steps:**\\n[NEXT_ACTIONS]\"",
+          "end_tracking": "gh issue edit ISSUE_NUMBER --remove-label \"in-progress\""
+        }
+      }
+    },
+    "pure_agent_requirements": {
+      "content_scope": "Business logic and domain expertise only",
+      "forbidden_elements": [
+        "File system operations (mv, mkdir, rmdir)",
+        "GitHub API calls (gh issue, gh pr)",
+        "Phase transition logic",
+        "Directory structure management",
+        "Label management operations",
+        "Progress tracking procedures"
+      ],
+      "required_elements": [
+        "Domain-specific analysis instructions",
+        "Technical implementation guidance",
+        "Quality standards and best practices",
+        "Acceptance criteria definitions",
+        "Testing and validation requirements",
+        "Documentation standards"
+      ],
+      "structure_template": {
+        "header": "Agent name, description, and purpose",
+        "analysis_section": "How to analyze the input and requirements",
+        "implementation_section": "What to build and how to build it",
+        "quality_section": "Standards, testing, and validation requirements",
+        "output_section": "Expected deliverables and format"
+      }
+    },
+    "dynamic_prepending_implementation": {
+      "python_integration": {
+        "location": "sfs_agentic_gh_issues.py",
+        "modification_points": [
+          "Agent prompt loading function",
+          "Workflow mechanics injection",
+          "Phase-specific mechanics selection",
+          "Variable substitution engine"
+        ]
+      },
+      "implementation_approach": {
+        "step_1": "Create workflow-mechanics.md with universal and phase-specific sections",
+        "step_2": "Clean agent files to remove all workflow mechanics",
+        "step_3": "Modify Python code to load and prepend mechanics at runtime",
+        "step_4": "Implement phase detection and appropriate mechanics selection",
+        "step_5": "Add variable substitution for dynamic values"
+      },
+      "code_structure": {
+        "workflow_loader": "Function to load and parse workflow-mechanics.md",
+        "phase_detector": "Logic to determine current phase position (first/middle/last)",
+        "mechanics_selector": "Select appropriate mechanics based on phase",
+        "prompt_composer": "Combine mechanics + agent business logic",
+        "variable_substituter": "Replace placeholders with actual values"
+      }
+    },
+    "benefits_analysis": {
+      "separation_benefits": [
+        "Clean separation of concerns between workflow and business logic",
+        "Reusable agents across different workflow systems",
+        "Easier maintenance and updates to workflow mechanics",
+        "User customization without breaking workflows",
+        "Reduced duplication of workflow code across agents",
+        "Centralized error handling and validation procedures"
+      ],
+      "implementation_benefits": [
+        "No modification of existing agent files required",
+        "Backward compatibility maintained",
+        "Dynamic composition allows for flexible workflows",
+        "Phase-aware mechanics reduce complexity",
+        "Standardized error handling across all phases"
+      ],
+      "maintenance_benefits": [
+        "Single source of truth for workflow mechanics",
+        "Easier debugging and troubleshooting",
+        "Consistent behavior across all agents",
+        "Simplified testing and validation",
+        "Clear documentation of workflow procedures"
+      ]
+    },
+    "implementation_roadmap": {
+      "phase_1": {
+        "name": "Workflow Mechanics Extraction",
+        "tasks": [
+          "Create workflow-mechanics.md with all extracted patterns",
+          "Define universal mechanics section",
+          "Define phase-specific mechanics sections",
+          "Create error handling framework",
+          "Document variable substitution patterns"
+        ]
+      },
+      "phase_2": {
+        "name": "Agent Purification",
+        "tasks": [
+          "Remove all workflow mechanics from agent files",
+          "Preserve only business logic and domain expertise",
+          "Standardize agent file structure",
+          "Validate agent content scope",
+          "Test agent reusability"
+        ]
+      },
+      "phase_3": {
+        "name": "Dynamic Prepending System",
+        "tasks": [
+          "Modify Python code to load workflow mechanics",
+          "Implement phase detection logic",
+          "Create prompt composition engine",
+          "Add variable substitution system",
+          "Test dynamic prompt generation"
+        ]
+      },
+      "phase_4": {
+        "name": "Integration and Testing",
+        "tasks": [
+          "Test complete workflow with new architecture",
+          "Validate all phase transitions work correctly",
+          "Verify error handling procedures",
+          "Test agent customization scenarios",
+          "Performance testing and optimization"
+        ]
+      }
+    },
+    "risk_assessment": {
+      "technical_risks": [
+        "Prompt composition complexity may introduce bugs",
+        "Variable substitution errors could break workflows",
+        "Phase detection logic may fail in edge cases",
+        "Performance impact of dynamic prompt generation"
+      ],
+      "mitigation_strategies": [
+        "Comprehensive testing of prompt composition",
+        "Validation of variable substitution patterns",
+        "Robust error handling in phase detection",
+        "Performance monitoring and optimization"
+      ],
+      "compatibility_risks": [
+        "Existing workflows may break during transition",
+        "Agent customizations may not work as expected",
+        "GitHub API integration may be affected"
+      ],
+      "mitigation_approaches": [
+        "Gradual migration with backward compatibility",
+        "Extensive testing of agent customizations",
+        "Validation of GitHub API integration"
+      ]
+    }
+  }
+}

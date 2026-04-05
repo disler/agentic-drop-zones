@@ -1,0 +1,86 @@
+{
+  "project": {
+    "name": "agentic-drop-zones",
+    "type": "single_repository",
+    "description": "Automated file processing system that monitors directories and triggers AI agents when files are dropped",
+    "language": "python",
+    "version": "3.11+",
+    "dependency_manager": "uv"
+  },
+  "architecture": {
+    "pattern": "single_file_script",
+    "main_file": "sfs_agentic_drop_zone.py",
+    "config_file": "drops.yaml",
+    "async_processing": true,
+    "file_monitoring": "watchdog"
+  },
+  "modules": {
+    "backend": {
+      "path": "/",
+      "category": "backend",
+      "technology_stack": ["python", "asyncio", "pydantic", "watchdog", "rich"],
+      "main_components": [
+        "file_monitoring",
+        "agent_orchestration", 
+        "async_processing",
+        "configuration_management"
+      ],
+      "agents": {
+        "analysis": "backend-analysis-agent",
+        "engineer": "backend-engineer-agent", 
+        "reviewer": "backend-reviewer-agent"
+      }
+    },
+    "documentation": {
+      "path": "/ai_docs/,/specs/,README.md",
+      "category": "documentation",
+      "technology_stack": ["markdown"],
+      "main_components": [
+        "api_documentation",
+        "user_guides",
+        "technical_specifications"
+      ],
+      "agents": {
+        "analysis": "documentation-analysis-agent",
+        "engineer": "documentation-engineer-agent",
+        "reviewer": "documentation-reviewer-agent"
+      }
+    }
+  },
+  "orchestration": {
+    "workflow_pattern": "analysis_engineer_reviewer",
+    "color_coding": {
+      "main_orchestrator": "red",
+      "backend_module": "yellow", 
+      "documentation_module": "green"
+    },
+    "input_format": "json",
+    "output_format": "json",
+    "reporting_protocol": "structured_json_to_main_orchestrator"
+  },
+  "environment": {
+    "required_env_vars": [
+      "ANTHROPIC_API_KEY",
+      "CLAUDE_CODE_PATH"
+    ],
+    "optional_env_vars": [
+      "REPLICATE_API_TOKEN",
+      "GEMINI_API_KEY",
+      "OPENAI_API_KEY"
+    ],
+    "config_files": [
+      ".env",
+      ".mcp.json",
+      "drops.yaml"
+    ]
+  },
+  "testing": {
+    "strategy": "drop_file_testing",
+    "test_zones": [
+      "agentic_drop_zone/echo_zone/",
+      "agentic_drop_zone/generate_images_zone/",
+      "agentic_drop_zone/training_data_zone/"
+    ],
+    "validation": "console_output_monitoring"
+  }
+}

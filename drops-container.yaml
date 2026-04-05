@@ -1,0 +1,32 @@
+# Agentic Drop Zone Configuration - Container Version
+# This configuration is optimized for running in Docker containers
+
+drop_zones:
+  - name: "Echo Drop Zone - Container Test"
+    path: "/workspace/agentic_drop_zone/echo_zone"
+    patterns: ["*.txt", "*.md"]
+    events: ["created", "modified"]
+    agent: "claude_code"
+    model: "sonnet"
+    prompt_file: ".claude/commands/echo.md"
+    working_dir: "/workspace"
+    archive_processed: true
+    archive_dir: "/workspace/processed"
+
+  - name: "AI Workforce - Container Test"
+    path: "/workspace/test_dropzone"
+    patterns: ["*.md"]
+    events: ["created", "modified"] 
+    agent: "claude_code"
+    model: "sonnet"
+    prompt_file: ".claude/commands/ai-workforce/project-management.md"
+    working_dir: "/workspace/work"
+    archive_processed: true
+    archive_dir: "/workspace/processed"
+
+# Container-specific settings
+settings:
+  max_file_size_mb: 10
+  temp_file_patterns: [".conform.*", "*.tmp", "*.swp", "*~"]
+  polling_interval: 1.0
+  max_concurrent_processes: 2

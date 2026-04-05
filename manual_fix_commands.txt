@@ -1,0 +1,111 @@
+# EMERGENCY FIX: Manual Commands for Claudify Specs Directory
+# Execute these commands in sequence
+
+# 1. Navigate to the specs directory
+cd /home/nic/Development/passive-income/claudify/specs
+
+# 2. Check current structure
+echo "=== CURRENT STRUCTURE ==="
+find . -type f -name "*.md" | head -20
+
+# 3. Fix nested directory structure
+echo "=== FIXING NESTED DIRECTORIES ==="
+if [ -d "04-test/04-test" ]; then
+    echo "Moving files from nested directory..."
+    mv 04-test/04-test/* 04-test/
+    rmdir 04-test/04-test/
+    echo "✅ Fixed nested directory structure"
+fi
+
+# 4. Rename files in 01-analyze
+echo "=== FIXING 01-analyze ==="
+cd 01-analyze
+for file in *.md; do
+    if [ -f "$file" ] && [[ ! "$file" =~ ^issue-7- ]]; then
+        mv "$file" "issue-7-$file"
+        echo "Renamed: $file → issue-7-$file"
+    fi
+done
+cd ..
+
+# 5. Rename files in 02-tasks
+echo "=== FIXING 02-tasks ==="
+cd 02-tasks
+for file in *.md; do
+    if [ -f "$file" ] && [[ ! "$file" =~ ^issue-7- ]]; then
+        mv "$file" "issue-7-$file"
+        echo "Renamed: $file → issue-7-$file"
+    fi
+done
+cd ..
+
+# 6. Rename files in 03-implement
+echo "=== FIXING 03-implement ==="
+cd 03-implement
+for file in *.md; do
+    if [ -f "$file" ] && [[ ! "$file" =~ ^issue-7- ]]; then
+        mv "$file" "issue-7-$file"
+        echo "Renamed: $file → issue-7-$file"
+    fi
+done
+cd ..
+
+# 7. Rename files in 04-test
+echo "=== FIXING 04-test ==="
+cd 04-test
+for file in *.md; do
+    if [ -f "$file" ] && [[ ! "$file" =~ ^issue-7- ]]; then
+        mv "$file" "issue-7-$file"
+        echo "Renamed: $file → issue-7-$file"
+    fi
+done
+cd ..
+
+# 8. Remove duplicates from 03-implement
+echo "=== REMOVING DUPLICATES ==="
+cd 03-implement
+test_files=("issue-7-integration-tests.md" "issue-7-test-documentation.md" "issue-7-test-results.md" "issue-7-test-strategy.md")
+for file in "${test_files[@]}"; do
+    if [ -f "$file" ] && [ -f "../04-test/$file" ]; then
+        rm "$file"
+        echo "Removed duplicate: $file"
+    elif [ -f "$file" ]; then
+        mv "$file" "../04-test/"
+        echo "Moved: $file → 04-test/"
+    fi
+done
+cd ..
+
+# 9. Verify final structure
+echo "=== FINAL VERIFICATION ==="
+for dir in 01-analyze 02-tasks 03-implement 04-test; do
+    if [ -d "$dir" ]; then
+        echo "=== $dir/ ==="
+        ls -1 "$dir"/*.md 2>/dev/null || echo "No .md files"
+        echo ""
+    fi
+done
+
+# 10. Check compliance
+echo "=== COMPLIANCE CHECK ==="
+non_compliant=0
+for dir in 01-analyze 02-tasks 03-implement 04-test; do
+    if [ -d "$dir" ]; then
+        for file in "$dir"/*.md; do
+            if [ -f "$file" ]; then
+                basename_file=$(basename "$file")
+                if [[ ! "$basename_file" =~ ^issue-7- ]]; then
+                    echo "❌ Non-compliant: $file"
+                    ((non_compliant++))
+                fi
+            fi
+        done
+    fi
+done
+
+if [ $non_compliant -eq 0 ]; then
+    echo "✅ ALL FILES COMPLIANT!"
+else
+    echo "❌ Found $non_compliant non-compliant files"
+fi
+

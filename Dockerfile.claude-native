@@ -1,0 +1,111 @@
+# Agentic Drop Zone - Production Claude Code Container
+# Uses official native binary installation method to avoid npm issues
+
+# Build stage - Install dependencies and tools
+FROM node:20-alpine AS builder
+
+# Install build dependencies
+RUN apk add --no-cache \
+    curl \
+    bash \
+    git \
+    jq \
+    ca-certificates
+
+# Production stage - Minimal runtime environment
+FROM node:20-alpine AS production
+
+# Install runtime dependencies
+RUN apk add --no-cache \
+    bash \
+    git \
+    curl \
+    jq \
+    procps \
+    sudo \
+    python3 \
+    py3-pip \
+    ca-certificates \
+    libgcc \
+    libstdc++ \
+    ripgrep \
+    && rm -rf /var/cache/apk/*
+
+# Create non-root user for security
+RUN addgroup -g 1001 -S claudeuser && \
+    adduser -S claudeuser -u 1001 -G claudeuser -h /home/claudeuser -s /bin/bash
+
+# Install uv (Python package manager) for root
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.cargo/bin:$PATH"
+
+# Install GitHub CLI (needed for project management)
+RUN curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg | dd of=/usr/share/keyrings/githubcli-archive-keyring.gpg 2>/dev/null \
+    && chmod go+r /usr/share/keyrings/githubcli-archive-keyring.gpg \
+    && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" | tee /etc/apt/sources.list.d/github-cli.list > /dev/null \
+    || echo "GitHub CLI installation skipped on Alpine"
+
+# Create necessary directories with proper permissions
+RUN mkdir -p /workspace /home/claudeuser/.claude /home/claudeuser/.config /home/claudeuser/.cargo/bin && \
+    chown -R claudeuser:claudeuser /workspace /home/claudeuser
+
+# Switch to non-root user
+USER claudeuser
+WORKDIR /home/claudeuser
+
+# Install uv for claudeuser
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/home/claudeuser/.cargo/bin:$PATH"
+
+# Install Claude Code using official native binary method
+# This avoids npm infinite loop issues in containers
+RUN curl -fsSL https://claude.ai/install.sh | bash
+
+# Verify Claude installation and set up shell integration
+RUN /home/claudeuser/.claude/bin/claude --version || echo "Claude installation verification"
+
+# Set environment variables for Claude Code
+ENV CLAUDE_CONFIG_DIR=/home/claudeuser/.claude
+ENV SHELL=/bin/bash
+ENV EDITOR=nano
+ENV VISUAL=nano
+ENV DEVCONTAINER=true
+
+# Copy application files with proper ownership
+COPY --chown=claudeuser:claudeuser sfs_agentic_drop_zone.py /workspace/
+COPY --chown=claudeuser:claudeuser drops.yaml /workspace/
+COPY --chown=claudeuser:claudeuser .env* /workspace/
+
+# Copy project-specific .claude commands if they exist
+COPY --chown=claudeuser:claudeuser .claude/ /workspace/.claude/ 2>/dev/null || true
+
+# Install Python dependencies for the dropzone script
+RUN cd /workspace && \
+    python3 -m pip install --user --no-cache-dir \
+    "pydantic>=2.0.0" \
+    "pydantic-core>=2.0.0" \
+    "watchdog>=3.0.0" \
+    "pyyaml>=6.0" \
+    "rich>=13.0.0" \
+    "anthropic>=0.25.0" \
+    "python-dotenv>=1.0.0"
+
+# Create dropzone directories
+RUN mkdir -p /workspace/agentic_drop_zone/echo_zone \
+    /workspace/test_dropzone \
+    /workspace/specs \
+    /workspace/work \
+    /workspace/processed
+
+# Health check using Claude CLI
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD /home/claudeuser/.claude/bin/claude --help > /dev/null 2>&1 || exit 1
+
+# Set working directory
+WORKDIR /workspace
+
+# Expose volume for authentication persistence
+VOLUME ["/home/claudeuser/.claude"]
+
+# Default command - run the dropzone script
+CMD ["bash", "-c", "uv run sfs_agentic_drop_zone.py"]

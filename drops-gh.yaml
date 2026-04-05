@@ -1,0 +1,125 @@
+github_issue_zones:
+  - name: "Issue Analysis Zone"
+    description: "Complete development workflow from analysis to documentation"
+    repo_path: "/home/nic/Development/passive-income/claudify"
+    workflow:
+      - phase: "analyze"
+        folder: "01-analyze"
+        agent:
+          type: "claude_code"
+          prompt: ".claude/commands/analyze_issue.md"
+          model: "sonnet"
+          mcp: ".mcp.json"
+        issue_filter:
+          labels: ["ready for development"]
+          state: "open"
+        polling_interval: 30
+        next_label: "analysis-complete"
+        
+      - phase: "tasks"
+        folder: "02-tasks"
+        agent:
+          type: "claude_code"
+          prompt: ".claude/commands/create_tasks.md"
+          model: "sonnet"
+          mcp: ".mcp.json"
+        issue_filter:
+          labels: ["analysis-complete"]
+          state: "open"
+        polling_interval: 30
+        next_label: "tasks-complete"
+        depends_on: "01-analyze"
+        validation:
+          task_detection:
+            patterns:
+              - "Task Checklist"
+              - "Implementation Task Breakdown"
+              - "Task \\d+:"
+              - "- \\[[ x]\\]"
+              - "## Tasks?"
+              - "### Tasks?"
+              - "#### Tasks?"
+            content_requirements:
+              - "numbered_tasks"
+              - "github_checklist"
+            search_locations:
+              - "issue_body"
+              - "issue_comments"
+          dependency_check:
+            method: "content_validation"
+            source: "github_comments"
+            required_patterns:
+              - "Task Checklist"
+              - "Implementation Task Breakdown"
+        
+      - phase: "implement"
+        folder: "03-implement"
+        agent:
+          type: "claude_code"
+          prompt: ".claude/commands/implement_tasks.md"
+          model: "sonnet"
+          mcp: ".mcp.json"
+        issue_filter:
+          labels: ["tasks-complete"]
+          state: "open"
+        polling_interval: 60
+        next_label: "implementation-complete"
+        depends_on: "02-tasks"
+        validation:
+          task_detection:
+            patterns:
+              - "Task Checklist"
+              - "Implementation Task Breakdown"
+              - "Task \\d+:"
+              - "- \\[x\\]"
+            content_requirements:
+              - "completed_tasks"
+              - "task_specifications"
+            search_locations:
+              - "issue_body"
+              - "issue_comments"
+          dependency_check:
+            method: "file_validation"
+            source: "specs_folder"
+            required_files:
+              - "issue-{issue_number}-task-*.md"
+        
+      - phase: "test"
+        folder: "04-test"
+        agent:
+          type: "claude_code"
+          prompt: ".claude/commands/test_changes.md"
+          model: "sonnet"
+          mcp: ".mcp.json"
+        issue_filter:
+          labels: ["implementation-complete"]
+          state: "open"
+        polling_interval: 60
+        next_label: "tests-complete"
+        depends_on: "03-implement"
+        
+      - phase: "document"
+        folder: "05-document"
+        agent:
+          type: "claude_code"
+          prompt: ".claude/commands/document_changes.md"
+          model: "sonnet"
+          mcp: ".mcp.json"
+        issue_filter:
+          labels: ["tests-complete"]
+          state: "open"
+        polling_interval: 30
+        next_label: "workflow-complete"
+        depends_on: "04-test"
+    
+    output:
+      specs_folder: "specs"
+      file_pattern: "issue-{issue_number}-{issue_title_slug}.md"
+      task_pattern: "issue-{issue_number}-task-{task_number}-{task_title_slug}.md"
+
+# PR creation configuration
+pr_creation:
+  enabled: true
+  branch_prefix: "feature/issue-"
+  labels: ["workflow-generated", "ready-for-review"]
+  auto_assign: true

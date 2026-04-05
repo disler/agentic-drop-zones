@@ -1,0 +1,97 @@
+# Agentic Drop Zone - Alpine Linux Production Container
+# Optimized for minimal size and security using official Claude native binary
+
+FROM alpine:3.19 AS base
+
+# Install system dependencies required for Claude Code and Python
+RUN apk add --no-cache \
+    bash \
+    curl \
+    git \
+    jq \
+    ca-certificates \
+    python3 \
+    py3-pip \
+    nodejs \
+    npm \
+    libgcc \
+    libstdc++ \
+    ripgrep \
+    procps \
+    sudo \
+    shadow
+
+# Create non-root user with proper shell
+RUN addgroup -g 1001 claudeuser && \
+    adduser -D -u 1001 -G claudeuser -s /bin/bash claudeuser
+
+# Install uv (Python package manager) system-wide
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/root/.cargo/bin:$PATH"
+
+# Create directories with proper permissions
+RUN mkdir -p /workspace /home/claudeuser/.claude /home/claudeuser/.config && \
+    chown -R claudeuser:claudeuser /workspace /home/claudeuser
+
+# Switch to non-root user for security
+USER claudeuser
+WORKDIR /home/claudeuser
+
+# Install uv for the user
+RUN curl -LsSf https://astral.sh/uv/install.sh | sh
+ENV PATH="/home/claudeuser/.cargo/bin:$PATH"
+
+# Install Claude Code using official native binary installation
+# This method avoids npm infinite loops and permission issues
+ENV USE_BUILTIN_RIPGREP=0
+RUN curl -fsSL https://claude.ai/install.sh | bash
+
+# Verify Claude installation
+RUN ~/.claude/bin/claude --version || echo "Claude binary installed"
+
+# Set Claude environment variables
+ENV CLAUDE_CONFIG_DIR=/home/claudeuser/.claude
+ENV SHELL=/bin/bash
+ENV EDITOR=nano
+ENV VISUAL=nano
+ENV DEVCONTAINER=true
+ENV PATH="/home/claudeuser/.claude/bin:$PATH"
+
+# Copy application files
+COPY --chown=claudeuser:claudeuser sfs_agentic_drop_zone.py /workspace/
+COPY --chown=claudeuser:claudeuser drops.yaml /workspace/
+COPY --chown=claudeuser:claudeuser .env* /workspace/ 2>/dev/null || true
+
+# Copy project .claude directory if it exists
+COPY --chown=claudeuser:claudeuser .claude/ /workspace/.claude/ 2>/dev/null || true
+
+# Set working directory
+WORKDIR /workspace
+
+# Install Python dependencies using uv (faster than pip)
+RUN uv pip install --system \
+    "pydantic>=2.0.0" \
+    "pydantic-core>=2.0.0" \
+    "watchdog>=3.0.0" \
+    "pyyaml>=6.0" \
+    "rich>=13.0.0" \
+    "anthropic>=0.25.0" \
+    "python-dotenv>=1.0.0"
+
+# Create dropzone directories
+RUN mkdir -p \
+    agentic_drop_zone/echo_zone \
+    test_dropzone \
+    specs \
+    work \
+    processed
+
+# Health check using Claude CLI
+HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
+    CMD claude --help > /dev/null 2>&1 || exit 1
+
+# Expose volume for authentication persistence
+VOLUME ["/home/claudeuser/.claude"]
+
+# Default command
+CMD ["uv", "run", "sfs_agentic_drop_zone.py"]
